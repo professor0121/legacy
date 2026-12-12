@@ -2,7 +2,11 @@ import "server-only";
 import type { Metadata } from "next";
 import { z } from "zod";
 import { checkGoogleWorkspaceConfig, getServerEnv } from "@/config/env";
-import { seoSettingsRepository, siteSettingsRepository } from "@/repositories/settings.repository";
+import {
+  integrationSettingsRepository,
+  seoSettingsRepository,
+  siteSettingsRepository,
+} from "@/repositories/settings.repository";
 import type { PageRecord } from "@/schemas/page.schema";
 import type { PostRecord } from "@/schemas/post.schema";
 import type { CategoryRecord, TagRecord } from "@/schemas/taxonomy.schema";
@@ -102,6 +106,26 @@ export async function buildRootMetadata(): Promise<Metadata> {
     ? resolveAbsoluteUrl(baseUrl, `/api/media/${seo.defaultOgMediaId}/file`)
     : undefined;
 
+  let gscToken = seo.googleVerificationCode;
+  let metaDomainToken = "";
+
+  if (checkGoogleWorkspaceConfig().configured) {
+    const [gscRaw, pixelRaw] = await Promise.all([
+      integrationSettingsRepository
+        .getJson<{ verificationMetaToken?: string }>("gsc")
+        .catch(() => null),
+      integrationSettingsRepository
+        .getJson<{ domainVerificationCode?: string }>("meta_pixel")
+        .catch(() => null),
+    ]);
+    gscToken = gscToken || gscRaw?.verificationMetaToken || "";
+    metaDomainToken = pixelRaw?.domainVerificationCode || "";
+  }
+
+  const verificationOther: Record<string, string> = {};
+  if (seo.bingVerificationCode) verificationOther["msvalidate.01"] = seo.bingVerificationCode;
+  if (metaDomainToken) verificationOther["facebook-domain-verification"] = metaDomainToken;
+
   return {
     metadataBase: new URL(baseUrl),
     title: {
@@ -135,12 +159,10 @@ export async function buildRootMetadata(): Promise<Metadata> {
       ...(defaultOgImage ? { images: [defaultOgImage] } : {}),
     },
     verification:
-      seo.googleVerificationCode || seo.bingVerificationCode
+      gscToken || Object.keys(verificationOther).length > 0
         ? {
-            google: seo.googleVerificationCode || undefined,
-            other: seo.bingVerificationCode
-              ? { "msvalidate.01": seo.bingVerificationCode }
-              : undefined,
+            google: gscToken || undefined,
+            other: Object.keys(verificationOther).length > 0 ? verificationOther : undefined,
           }
         : undefined,
   };

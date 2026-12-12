@@ -3,14 +3,20 @@ import { Search } from "lucide-react";
 import type { ReactNode } from "react";
 import { ThemeToggle } from "@/components/common/theme-toggle";
 import { JsonLdScript } from "@/components/seo/json-ld-script";
+import { TrackingScripts } from "@/components/seo/tracking-scripts";
 import { buildOrganizationJsonLd, buildWebSiteJsonLd } from "@/lib/seo/json-ld";
+import { getPublicTrackingConfig } from "@/services/integrations.service";
 import { getPublicSiteShell } from "@/services/public-content.service";
 import { getGlobalSeoConfig } from "@/services/seo.service";
 
 export const dynamic = "force-dynamic";
 
 export default async function FrontendLayout({ children }: { children: ReactNode }) {
-  const [shell, seo] = await Promise.all([getPublicSiteShell(), getGlobalSeoConfig()]);
+  const [shell, seo, tracking] = await Promise.all([
+    getPublicSiteShell(),
+    getGlobalSeoConfig(),
+    getPublicTrackingConfig(),
+  ]);
 
   const websiteJsonLd = buildWebSiteJsonLd({
     siteName: seo.siteTitle,
@@ -88,6 +94,16 @@ export default async function FrontendLayout({ children }: { children: ReactNode
           </nav>
         </div>
       </footer>
+      <TrackingScripts
+        ga4Enabled={tracking.ga4.enabled}
+        ga4MeasurementId={tracking.ga4.measurementId}
+        ga4ConsentRequired={tracking.ga4.consentRequired}
+        ga4AnonymizeIp={tracking.ga4.anonymizeIp}
+        pixelEnabled={tracking.metaPixel.enabled}
+        pixelId={tracking.metaPixel.pixelId}
+        pixelConsentRequired={tracking.metaPixel.consentRequired}
+        trackPageView={tracking.metaPixel.trackPageView}
+      />
     </div>
   );
 }

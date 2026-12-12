@@ -10,6 +10,7 @@ import {
   Image as ImageIcon,
   Mail,
   MessageSquare,
+  PlugZap,
   CornerUpRight,
   Settings,
   Tags,
@@ -160,6 +161,13 @@ export default async function AdminLayout({ children }: { children: ReactNode })
               >
                 <Mail className="h-4 w-4" />
                 Email &amp; SMTP
+              </Link>
+              <Link
+                href="/admin/integrations"
+                className="flex items-center gap-2 rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <PlugZap className="h-4 w-4" />
+                Integrations
               </Link>
             </>
           ) : null}

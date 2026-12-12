@@ -54,6 +54,12 @@ const envSchema = z.object({
   SMTP_FROM_NAME: z.string().optional(),
   SMTP_FROM_EMAIL: z.string().optional(),
   SMTP_REPLY_TO: z.string().optional(),
+
+  // External Integrations (Phase 9)
+  GOOGLE_SEARCH_CONSOLE_SITE_URL: z.string().optional(),
+  NEXT_PUBLIC_GA_MEASUREMENT_ID: z.string().optional(),
+  NEXT_PUBLIC_META_PIXEL_ID: z.string().optional(),
+  META_GRAPH_ACCESS_TOKEN: z.string().optional(),
 });
 
 export type ServerEnv = z.infer<typeof envSchema>;
