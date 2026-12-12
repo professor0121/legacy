@@ -1,8 +1,22 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PostCard } from "@/components/blog/post-card";
+import { tagsRepository } from "@/repositories/taxonomy.repository";
 import { listPublicPosts } from "@/services/public-content.service";
+import { buildTaxonomyMetadata } from "@/services/seo.service";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const tag = await tagsRepository.findBySlug(slug).catch(() => null);
+  if (!tag || tag.status !== "active") return { title: "Tag Not Found" };
+  return buildTaxonomyMetadata("tag", tag);
+}
 
 export default async function TagArchivePage({
   params,

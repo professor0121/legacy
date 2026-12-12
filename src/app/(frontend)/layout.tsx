@@ -2,15 +2,37 @@ import Link from "next/link";
 import { Search } from "lucide-react";
 import type { ReactNode } from "react";
 import { ThemeToggle } from "@/components/common/theme-toggle";
+import { JsonLdScript } from "@/components/seo/json-ld-script";
+import { buildOrganizationJsonLd, buildWebSiteJsonLd } from "@/lib/seo/json-ld";
 import { getPublicSiteShell } from "@/services/public-content.service";
+import { getGlobalSeoConfig } from "@/services/seo.service";
 
 export const dynamic = "force-dynamic";
 
 export default async function FrontendLayout({ children }: { children: ReactNode }) {
-  const shell = await getPublicSiteShell();
+  const [shell, seo] = await Promise.all([getPublicSiteShell(), getGlobalSeoConfig()]);
+
+  const websiteJsonLd = buildWebSiteJsonLd({
+    siteName: seo.siteTitle,
+    siteUrl: seo.canonicalBaseUrl,
+    description: seo.siteDescription,
+  });
+
+  const orgJsonLd = buildOrganizationJsonLd({
+    name: seo.organizationName,
+    url: seo.canonicalBaseUrl,
+    logoUrl: seo.organizationLogoUrl || undefined,
+    sameAs: seo.socialProfileUrls,
+  });
 
   return (
     <div className="flex min-h-screen flex-col">
+      {seo.enableJsonLd ? (
+        <>
+          <JsonLdScript data={websiteJsonLd} />
+          <JsonLdScript data={orgJsonLd} />
+        </>
+      ) : null}
       <header className="sticky top-0 z-30 border-b border-border bg-card/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-6">

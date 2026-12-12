@@ -35,8 +35,10 @@ export type NotificationRecord = z.infer<typeof notificationRecordSchema>;
 export const redirectRecordSchema = z.object({
   id: uuidSchema,
   sourcePath: z.string().min(1),
-  destinationUrl: z.string().min(1),
-  statusCode: z.union([z.literal(301), z.literal(302), z.literal(307), z.literal(308)]).default(301),
+  destinationUrl: z.string().default(""),
+  statusCode: z
+    .union([z.literal(301), z.literal(302), z.literal(307), z.literal(308), z.literal(410)])
+    .default(301),
   isActive: z.boolean().default(true),
   updatedAt: z.string().min(1),
   version: z.number().int().min(1).default(1),

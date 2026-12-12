@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Calendar, Clock, Eye, User } from "lucide-react";
@@ -6,10 +7,31 @@ import { DocContentRenderer } from "@/components/blog/doc-content-renderer";
 import { PostCard } from "@/components/blog/post-card";
 import { ReadingProgress } from "@/components/blog/reading-progress";
 import { SocialShare } from "@/components/blog/social-share";
+import { JsonLdScript } from "@/components/seo/json-ld-script";
 import { Badge } from "@/components/ui/badge";
+import { buildArticleJsonLd, buildBreadcrumbJsonLd } from "@/lib/seo/json-ld";
+import { postsRepository } from "@/repositories/posts.repository";
 import { getPublicPostBySlug } from "@/services/public-content.service";
+import {
+  buildPostMetadata,
+  getGlobalSeoConfig,
+  resolveAbsoluteUrl,
+} from "@/services/seo.service";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const post = await postsRepository.findBySlug(slug).catch(() => null);
+  if (!post || post.status !== "published" || post.visibility !== "public") {
+    return { title: "Post Not Found" };
+  }
+  return buildPostMetadata(post);
+}
 
 export default async function SinglePostPage({
   params,
@@ -17,13 +39,48 @@ export default async function SinglePostPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const data = await getPublicPostBySlug(slug);
+  const [data, seo] = await Promise.all([getPublicPostBySlug(slug), getGlobalSeoConfig()]);
   if (!data) notFound();
 
   const { post, summary, content, toc, relatedPosts, previousPost, nextPost, comments } = data;
+  const baseUrl = seo.canonicalBaseUrl.replace(/\/$/, "");
+  const postUrl = post.canonicalUrl.trim() || `${baseUrl}/posts/${post.slug}`;
+
+  const articleJsonLd = buildArticleJsonLd({
+    headline: post.seoTitle.trim() || post.title,
+    description: post.seoDescription.trim() || post.excerpt || seo.siteDescription,
+    url: postUrl,
+    datePublished: post.publishedAt || post.createdAt,
+    dateModified: post.updatedAt,
+    authorName: summary.author.displayName,
+    authorUrl: `${baseUrl}/authors/${summary.author.id}`,
+    publisherName: seo.organizationName,
+    publisherLogoUrl: seo.organizationLogoUrl || undefined,
+    imageUrl: summary.featuredImageUrl
+      ? resolveAbsoluteUrl(baseUrl, summary.featuredImageUrl)
+      : undefined,
+    keywords: post.seoKeywords
+      ? post.seoKeywords
+          .split(",")
+          .map((k) => k.trim())
+          .filter(Boolean)
+      : undefined,
+  });
+
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "Home", itemUrl: `${baseUrl}/` },
+    { name: "Blog", itemUrl: `${baseUrl}/blog` },
+    { name: post.title, itemUrl: postUrl },
+  ]);
 
   return (
     <>
+      {seo.enableJsonLd ? (
+        <>
+          <JsonLdScript data={articleJsonLd} />
+          <JsonLdScript data={breadcrumbJsonLd} />
+        </>
+      ) : null}
       <ReadingProgress />
       <article className="mx-auto max-w-5xl space-y-10 px-4 py-10 sm:px-6">
         <header className="space-y-4">

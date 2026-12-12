@@ -5,8 +5,10 @@ import {
   FileText,
   Files,
   FolderTree,
+  Globe,
   Image as ImageIcon,
   MessageSquare,
+  CornerUpRight,
   Settings,
   Tags,
   LayoutDashboard,
@@ -127,13 +129,29 @@ export default async function AdminLayout({ children }: { children: ReactNode })
             </Link>
           ) : null}
           {canViewSettings ? (
-            <Link
-              href="/admin/settings"
-              className="flex items-center gap-2 rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            >
-              <Settings className="h-4 w-4" />
-              Site Settings
-            </Link>
+            <>
+              <Link
+                href="/admin/seo"
+                className="flex items-center gap-2 rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <Globe className="h-4 w-4" />
+                SEO Management
+              </Link>
+              <Link
+                href="/admin/redirects"
+                className="flex items-center gap-2 rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <CornerUpRight className="h-4 w-4" />
+                Redirects
+              </Link>
+              <Link
+                href="/admin/settings"
+                className="flex items-center gap-2 rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <Settings className="h-4 w-4" />
+                Site Settings
+              </Link>
+            </>
           ) : null}
           {canViewUsers ? (
             <>

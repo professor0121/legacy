@@ -1,9 +1,23 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PostCard } from "@/components/blog/post-card";
+import { categoriesRepository } from "@/repositories/taxonomy.repository";
 import { listPublicPosts } from "@/services/public-content.service";
+import { buildTaxonomyMetadata } from "@/services/seo.service";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const cat = await categoriesRepository.findBySlug(slug).catch(() => null);
+  if (!cat || cat.status !== "active") return { title: "Category Not Found" };
+  return buildTaxonomyMetadata("category", cat);
+}
 
 export default async function CategoryArchivePage({
   params,

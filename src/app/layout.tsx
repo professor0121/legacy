@@ -1,16 +1,12 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { AppProviders } from "@/providers/app-providers";
+import { buildRootMetadata } from "@/services/seo.service";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: {
-    default: "WorkspacePress — Google Workspace Blogging Platform",
-    template: "%s | WorkspacePress",
-  },
-  description:
-    "Modular Next.js blogging platform and WordPress-style CMS powered by Google Sheets, Google Docs, and Google Drive.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return buildRootMetadata();
+}
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

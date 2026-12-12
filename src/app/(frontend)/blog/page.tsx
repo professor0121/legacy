@@ -1,9 +1,29 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { PostCard } from "@/components/blog/post-card";
 import { Badge } from "@/components/ui/badge";
 import { listPublicPosts } from "@/services/public-content.service";
+import { getGlobalSeoConfig } from "@/services/seo.service";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string; category?: string; tag?: string }>;
+}): Promise<Metadata> {
+  const params = await searchParams;
+  const seo = await getGlobalSeoConfig();
+  const baseUrl = seo.canonicalBaseUrl.replace(/\/$/, "");
+  const pageNum = Number(params.page ?? "1") || 1;
+  const canonical = pageNum > 1 ? `${baseUrl}/blog?page=${pageNum}` : `${baseUrl}/blog`;
+
+  return {
+    title: pageNum > 1 ? `Blog — Page ${pageNum}` : "Blog",
+    description: seo.siteDescription,
+    alternates: { canonical },
+  };
+}
 
 export default async function BlogListingPage({
   searchParams,
