@@ -7,6 +7,7 @@ import { assertSameOrigin } from "@/lib/security/csrf";
 import { authRateLimiter, getClientIp } from "@/lib/security/rate-limit";
 import { usersRepository } from "@/repositories/users.repository";
 import { handleAuthRouteError } from "@/services/auth.service";
+import { isSmtpReady, sendTemplatedEmail } from "@/services/email.service";
 
 const otpRequestSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
@@ -59,9 +60,18 @@ export async function POST(request: Request) {
       });
 
       if (!result.cooldownActive && result.challengeToken) {
-        if (env.NODE_ENV === "development" && devCodeForDelivery) {
-          // Development-only server stdout notice until Phase 8 SMTP transport is connected
-          console.info(`[DEV OTP] Verification code issued for ${body.email}: ${devCodeForDelivery}`);
+        if (devCodeForDelivery) {
+          const smtpConfigured = await isSmtpReady().catch(() => false);
+          if (smtpConfigured) {
+            await sendTemplatedEmail({
+              to: body.email,
+              template: body.purpose === "account_recovery" ? "account_recovery" : "otp",
+              params: { code: devCodeForDelivery, expiresMinutes: 10 },
+            }).catch(() => undefined);
+          } else if (env.NODE_ENV === "development") {
+            // Development-only stdout fallback when SMTP is not configured
+            console.info(`[DEV OTP] Verification code issued for ${body.email}: ${devCodeForDelivery}`);
+          }
         }
 
         const store = await cookies();

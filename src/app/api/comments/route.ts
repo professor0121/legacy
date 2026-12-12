@@ -6,6 +6,7 @@ import { commentsRepository } from "@/repositories/comments.repository";
 import { postsRepository } from "@/repositories/posts.repository";
 import { uuidSchema } from "@/schemas/google-record.schema";
 import { getCurrentAuthContext, handleAuthRouteError } from "@/services/auth.service";
+import { queueAdminStaffNotification } from "@/services/notifications.service";
 
 const submitCommentSchema = z.object({
   postId: uuidSchema,
@@ -47,6 +48,15 @@ export async function POST(request: Request) {
       guestEmail: parsed.guestEmail,
       body: parsed.body,
       status: "pending",
+    });
+
+    queueAdminStaffNotification({
+      type: "admin_alert",
+      title: "New Comment Pending Moderation",
+      message: `${parsed.guestName} commented on "${post.title}".`,
+      targetUrl: "/admin/comments",
+      emailTemplate: "new_comment",
+      emailParams: { postTitle: post.title, authorName: parsed.guestName },
     });
 
     return NextResponse.json(

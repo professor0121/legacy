@@ -43,6 +43,17 @@ const envSchema = z.object({
   GOOGLE_API_RETRY_BASE_MS: z.coerce.number().int().min(50).max(10000).default(500),
   GOOGLE_API_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(15000),
   PUBLIC_CACHE_TTL_SECONDS: z.coerce.number().int().min(0).max(86400).default(60),
+
+  // Email / SMTP (Phase 8)
+  ENCRYPTION_SECRET: z.string().optional(),
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).optional(),
+  SMTP_SECURE: z.string().optional(),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  SMTP_FROM_NAME: z.string().optional(),
+  SMTP_FROM_EMAIL: z.string().optional(),
+  SMTP_REPLY_TO: z.string().optional(),
 });
 
 export type ServerEnv = z.infer<typeof envSchema>;

@@ -2,11 +2,13 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import {
+  Bell,
   FileText,
   Files,
   FolderTree,
   Globe,
   Image as ImageIcon,
+  Mail,
   MessageSquare,
   CornerUpRight,
   Settings,
@@ -17,6 +19,7 @@ import {
   Home,
 } from "lucide-react";
 import { AdminShellControls } from "@/components/admin/admin-shell-controls";
+import { NotificationsBell } from "@/components/admin/notifications-bell";
 import { ThemeToggle } from "@/components/common/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { canAccessAdminDashboard, hasPermission } from "@/lib/auth/rbac";
@@ -151,8 +154,22 @@ export default async function AdminLayout({ children }: { children: ReactNode })
                 <Settings className="h-4 w-4" />
                 Site Settings
               </Link>
+              <Link
+                href="/admin/email"
+                className="flex items-center gap-2 rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <Mail className="h-4 w-4" />
+                Email &amp; SMTP
+              </Link>
             </>
           ) : null}
+          <Link
+            href="/admin/notifications"
+            className="flex items-center gap-2 rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          >
+            <Bell className="h-4 w-4" />
+            Notifications
+          </Link>
           {canViewUsers ? (
             <>
               <Link
@@ -193,6 +210,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
             ))}
           </div>
           <div className="flex items-center gap-2">
+            <NotificationsBell />
             <ThemeToggle />
             <AdminShellControls />
           </div>
