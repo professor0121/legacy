@@ -1,0 +1,105 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import type { ReactNode } from "react";
+import { LayoutDashboard, Users, Shield, Home } from "lucide-react";
+import { AdminShellControls } from "@/components/admin/admin-shell-controls";
+import { ThemeToggle } from "@/components/common/theme-toggle";
+import { Badge } from "@/components/ui/badge";
+import { canAccessAdminDashboard, hasPermission } from "@/lib/auth/rbac";
+import { getCurrentAuthContext } from "@/services/auth.service";
+
+export const dynamic = "force-dynamic";
+
+export default async function AdminLayout({ children }: { children: ReactNode }) {
+  const ctx = await getCurrentAuthContext();
+  if (!ctx) {
+    redirect("/auth/login?next=/admin");
+  }
+
+  if (!canAccessAdminDashboard(ctx)) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-muted/30 p-6 text-center">
+        <h1 className="text-2xl font-bold">403 — Access Denied</h1>
+        <p className="max-w-md text-sm text-muted-foreground">
+          Your account ({ctx.user.email}) does not have permission to access the CMS dashboard.
+        </p>
+        <div className="flex items-center gap-3">
+          <Link
+            href="/"
+            className="inline-flex h-9 items-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-accent"
+          >
+            Public Site
+          </Link>
+          <AdminShellControls />
+        </div>
+      </div>
+    );
+  }
+
+  const canViewUsers = hasPermission(ctx, "users", "view");
+
+  return (
+    <div className="flex min-h-screen flex-col bg-muted/30 md:flex-row">
+      <aside className="w-full border-b border-border bg-card md:w-64 md:border-r md:border-b-0">
+        <div className="flex h-16 items-center justify-between border-b border-border px-5">
+          <Link href="/admin" className="font-bold tracking-tight">
+            WorkspacePress CMS
+          </Link>
+        </div>
+        <nav className="space-y-1 p-3 text-sm">
+          <Link
+            href="/admin"
+            className="flex items-center gap-2 rounded-md px-3 py-2 font-medium text-foreground transition-colors hover:bg-accent"
+          >
+            <LayoutDashboard className="h-4 w-4" />
+            Dashboard &amp; Health
+          </Link>
+          {canViewUsers ? (
+            <>
+              <Link
+                href="/admin/users"
+                className="flex items-center gap-2 rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <Users className="h-4 w-4" />
+                Users
+              </Link>
+              <Link
+                href="/admin/roles"
+                className="flex items-center gap-2 rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <Shield className="h-4 w-4" />
+                Roles &amp; Permissions
+              </Link>
+            </>
+          ) : null}
+          <Link
+            href="/"
+            className="flex items-center gap-2 rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          >
+            <Home className="h-4 w-4" />
+            Public Site
+          </Link>
+        </nav>
+      </aside>
+
+      <div className="flex flex-1 flex-col">
+        <header className="flex h-16 items-center justify-between gap-4 border-b border-border bg-card px-6">
+          <div className="flex items-center gap-2 text-sm">
+            <span className="font-medium">{ctx.user.displayName}</span>
+            <span className="hidden text-muted-foreground sm:inline">({ctx.user.email})</span>
+            {ctx.roles.map((role) => (
+              <Badge key={role.id} variant="secondary">
+                {role.name}
+              </Badge>
+            ))}
+          </div>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <AdminShellControls />
+          </div>
+        </header>
+        <main className="flex-1 p-6">{children}</main>
+      </div>
+    </div>
+  );
+}
