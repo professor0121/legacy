@@ -217,6 +217,68 @@ export async function uploadJsonToDrive(
   return created.data.id;
 }
 
+export async function listDriveRevisions(
+  fileId: string
+): Promise<drive_v3.Schema$Revision[]> {
+  const drive = getDriveClient();
+  const response = await withGoogleRetry(
+    () =>
+      drive.revisions.list({
+        fileId,
+        fields: "revisions(id,modifiedTime,keepForever,lastModifyingUser(displayName,emailAddress))",
+        pageSize: 50,
+      }),
+    retryOptions("drive.listRevisions")
+  );
+  return response.data.revisions ?? [];
+}
+
+export async function listFilesByNamePrefix(
+  folderId: string,
+  namePrefix: string,
+  pageSize = 30
+): Promise<drive_v3.Schema$File[]> {
+  const drive = getDriveClient();
+  const escapedFolder = escapeDriveQueryValue(folderId);
+  const escapedPrefix = escapeDriveQueryValue(namePrefix);
+
+  const response = await withGoogleRetry(
+    () =>
+      drive.files.list({
+        q: `'${escapedFolder}' in parents and name contains '${escapedPrefix}' and trashed = false`,
+        orderBy: "createdTime desc",
+        pageSize,
+        fields: "files(id,name,createdTime,modifiedTime)",
+        supportsAllDrives: true,
+        includeItemsFromAllDrives: true,
+      }),
+    retryOptions("drive.listByPrefix")
+  );
+
+  return response.data.files ?? [];
+}
+
+export async function readDriveFileText(fileId: string): Promise<string> {
+  const drive = getDriveClient();
+  const response = await withGoogleRetry(
+    () =>
+      drive.files.get(
+        {
+          fileId,
+          alt: "media",
+          supportsAllDrives: true,
+        },
+        { responseType: "text" }
+      ),
+    retryOptions("drive.readFileText")
+  );
+
+  if (typeof response.data === "string") {
+    return response.data;
+  }
+  return JSON.stringify(response.data);
+}
+
 export async function probeDriveConnection(): Promise<GoogleServiceProbeResult> {
   const start = Date.now();
   const config = checkGoogleWorkspaceConfig();

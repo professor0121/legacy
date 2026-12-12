@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
-import { LayoutDashboard, Users, Shield, Home } from "lucide-react";
+import { FileText, Files, FolderTree, Tags, LayoutDashboard, Users, Shield, Home } from "lucide-react";
 import { AdminShellControls } from "@/components/admin/admin-shell-controls";
 import { ThemeToggle } from "@/components/common/theme-toggle";
 import { Badge } from "@/components/ui/badge";
@@ -37,6 +37,10 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   }
 
   const canViewUsers = hasPermission(ctx, "users", "view");
+  const canViewPosts = hasPermission(ctx, "posts", "view");
+  const canViewPages = hasPermission(ctx, "pages", "view");
+  const canViewCategories = hasPermission(ctx, "categories", "view");
+  const canViewTags = hasPermission(ctx, "tags", "view");
 
   return (
     <div className="flex min-h-screen flex-col bg-muted/30 md:flex-row">
@@ -54,6 +58,42 @@ export default async function AdminLayout({ children }: { children: ReactNode })
             <LayoutDashboard className="h-4 w-4" />
             Dashboard &amp; Health
           </Link>
+          {canViewPosts ? (
+            <Link
+              href="/admin/posts"
+              className="flex items-center gap-2 rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <FileText className="h-4 w-4" />
+              Posts
+            </Link>
+          ) : null}
+          {canViewPages ? (
+            <Link
+              href="/admin/pages"
+              className="flex items-center gap-2 rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <Files className="h-4 w-4" />
+              Pages
+            </Link>
+          ) : null}
+          {canViewCategories ? (
+            <Link
+              href="/admin/categories"
+              className="flex items-center gap-2 rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <FolderTree className="h-4 w-4" />
+              Categories
+            </Link>
+          ) : null}
+          {canViewTags ? (
+            <Link
+              href="/admin/tags"
+              className="flex items-center gap-2 rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <Tags className="h-4 w-4" />
+              Tags
+            </Link>
+          ) : null}
           {canViewUsers ? (
             <>
               <Link
