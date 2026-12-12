@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
-import { FileText, Files, FolderTree, Tags, LayoutDashboard, Users, Shield, Home } from "lucide-react";
+import { FileText, Files, FolderTree, Image as ImageIcon, Tags, LayoutDashboard, Users, Shield, Home } from "lucide-react";
 import { AdminShellControls } from "@/components/admin/admin-shell-controls";
 import { ThemeToggle } from "@/components/common/theme-toggle";
 import { Badge } from "@/components/ui/badge";
@@ -41,6 +41,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   const canViewPages = hasPermission(ctx, "pages", "view");
   const canViewCategories = hasPermission(ctx, "categories", "view");
   const canViewTags = hasPermission(ctx, "tags", "view");
+  const canViewMedia = hasPermission(ctx, "media", "view");
 
   return (
     <div className="flex min-h-screen flex-col bg-muted/30 md:flex-row">
@@ -92,6 +93,15 @@ export default async function AdminLayout({ children }: { children: ReactNode })
             >
               <Tags className="h-4 w-4" />
               Tags
+            </Link>
+          ) : null}
+          {canViewMedia ? (
+            <Link
+              href="/admin/media"
+              className="flex items-center gap-2 rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <ImageIcon className="h-4 w-4" />
+              Media Library
             </Link>
           ) : null}
           {canViewUsers ? (

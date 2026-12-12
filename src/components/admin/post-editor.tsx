@@ -1,9 +1,10 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Eye, History, RotateCcw, Save, Send, Trash2 } from "lucide-react";
+import { Copy, Eye, History, ImagePlus, RotateCcw, Save, Send, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { MediaPickerDialog } from "@/components/admin/media-picker-dialog";
 import { RichTextEditor } from "@/components/admin/rich-text-editor";
 import { SeoPreview } from "@/components/admin/seo-preview";
 import { Badge } from "@/components/ui/badge";
@@ -44,6 +45,11 @@ export function PostEditor({
   const [slugLocked, setSlugLocked] = useState(Boolean(initialPost?.slug));
   const [excerpt, setExcerpt] = useState(initialPost?.excerpt ?? "");
   const [content, setContent] = useState<BlogContentDocument>(initialContent ?? DEFAULT_CONTENT);
+  const [featuredMediaId, setFeaturedMediaId] = useState(initialPost?.featuredMediaId ?? "");
+  const [galleryMediaIds, setGalleryMediaIds] = useState<string[]>(
+    initialPost?.galleryMediaIds ?? []
+  );
+  const [pickerMode, setPickerMode] = useState<"featured" | "gallery" | "inline" | null>(null);
   const [categoryIds, setCategoryIds] = useState<string[]>(initialPost?.categoryIds ?? []);
   const [tagIds, setTagIds] = useState<string[]>(initialPost?.tagIds ?? []);
   const [status, setStatus] = useState<"draft" | "published" | "scheduled" | "archived">(
@@ -111,6 +117,8 @@ export function PostEditor({
         slug: slug.trim() || slugify(title),
         excerpt,
         content,
+        featuredMediaId,
+        galleryMediaIds,
         categoryIds,
         tagIds,
         status: effectiveStatus,
@@ -174,6 +182,8 @@ export function PostEditor({
       categoryIds,
       content,
       excerpt,
+      featuredMediaId,
+      galleryMediaIds,
       initialPost,
       isFeatured,
       mode,
@@ -415,7 +425,18 @@ export function PostEditor({
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-sm font-medium">Article Content (Synced to Google Docs)</label>
+                <div className="flex items-center justify-between">
+                  <label className="text-sm font-medium">Article Content (Synced to Google Docs)</label>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setPickerMode("inline")}
+                  >
+                    <ImagePlus className="h-4 w-4" />
+                    Insert Media
+                  </Button>
+                </div>
                 <RichTextEditor
                   value={content}
                   onChange={(next) => {
@@ -601,6 +622,88 @@ export function PostEditor({
 
           <Card>
             <CardHeader>
+              <CardTitle className="text-base">Featured Image &amp; Gallery</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4 text-xs">
+              <div className="space-y-2">
+                <p className="font-medium">Featured Image</p>
+                {featuredMediaId ? (
+                  <div className="relative overflow-hidden rounded-md border border-border">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={`/api/media/${featuredMediaId}/file`}
+                      alt="Featured preview"
+                      className="h-32 w-full object-cover"
+                    />
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="destructive"
+                      className="absolute top-2 right-2 h-6 w-6"
+                      onClick={() => {
+                        setIsDirty(true);
+                        setFeaturedMediaId("");
+                      }}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                ) : null}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => setPickerMode("featured")}
+                >
+                  <ImagePlus className="h-4 w-4" />
+                  {featuredMediaId ? "Change Featured Image" : "Select Featured Image"}
+                </Button>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <p className="font-medium">Gallery ({galleryMediaIds.length})</p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setPickerMode("gallery")}
+                  >
+                    + Add Image
+                  </Button>
+                </div>
+                {galleryMediaIds.length > 0 ? (
+                  <div className="grid grid-cols-3 gap-2">
+                    {galleryMediaIds.map((gid) => (
+                      <div key={gid} className="relative overflow-hidden rounded border border-border">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={`/api/media/${gid}/file`}
+                          alt="Gallery item"
+                          className="h-14 w-full object-cover"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsDirty(true);
+                            setGalleryMediaIds((prev) => prev.filter((id) => id !== gid));
+                          }}
+                          className="absolute top-0.5 right-0.5 rounded bg-black/70 p-0.5 text-white"
+                          aria-label="Remove gallery image"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
               <CardTitle className="text-base">Categories &amp; Tags</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4 text-xs">
@@ -698,6 +801,51 @@ export function PostEditor({
           ) : null}
         </div>
       </div>
+
+      <MediaPickerDialog
+        open={pickerMode !== null}
+        onClose={() => setPickerMode(null)}
+        filterType={pickerMode === "inline" ? "all" : "image"}
+        title={
+          pickerMode === "featured"
+            ? "Choose Featured Image"
+            : pickerMode === "gallery"
+              ? "Add Image to Gallery"
+              : "Insert Media into Article"
+        }
+        onSelect={(item) => {
+          setIsDirty(true);
+          if (pickerMode === "featured") {
+            setFeaturedMediaId(item.id);
+          } else if (pickerMode === "gallery") {
+            setGalleryMediaIds((prev) => (prev.includes(item.id) ? prev : [...prev, item.id]));
+          } else if (pickerMode === "inline") {
+            setContent((prev) => ({
+              ...prev,
+              blocks: [
+                ...prev.blocks,
+                item.mimeType.startsWith("image/")
+                  ? {
+                      type: "image",
+                      mediaId: item.id,
+                      alt: item.altText || item.originalName,
+                      caption: item.caption || undefined,
+                    }
+                  : item.mimeType === "application/pdf"
+                    ? {
+                        type: "pdfDownload",
+                        mediaId: item.id,
+                        label: item.title || item.originalName,
+                      }
+                    : {
+                        type: "embed",
+                        url: item.url,
+                      },
+              ],
+            }));
+          }
+        }}
+      />
     </div>
   );
 }
