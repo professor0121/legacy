@@ -1,7 +1,19 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
-import { FileText, Files, FolderTree, Image as ImageIcon, Tags, LayoutDashboard, Users, Shield, Home } from "lucide-react";
+import {
+  FileText,
+  Files,
+  FolderTree,
+  Image as ImageIcon,
+  MessageSquare,
+  Settings,
+  Tags,
+  LayoutDashboard,
+  Users,
+  Shield,
+  Home,
+} from "lucide-react";
 import { AdminShellControls } from "@/components/admin/admin-shell-controls";
 import { ThemeToggle } from "@/components/common/theme-toggle";
 import { Badge } from "@/components/ui/badge";
@@ -42,6 +54,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   const canViewCategories = hasPermission(ctx, "categories", "view");
   const canViewTags = hasPermission(ctx, "tags", "view");
   const canViewMedia = hasPermission(ctx, "media", "view");
+  const canViewSettings = hasPermission(ctx, "settings", "view");
 
   return (
     <div className="flex min-h-screen flex-col bg-muted/30 md:flex-row">
@@ -102,6 +115,24 @@ export default async function AdminLayout({ children }: { children: ReactNode })
             >
               <ImageIcon className="h-4 w-4" />
               Media Library
+            </Link>
+          ) : null}
+          {canViewPosts ? (
+            <Link
+              href="/admin/comments"
+              className="flex items-center gap-2 rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <MessageSquare className="h-4 w-4" />
+              Comments
+            </Link>
+          ) : null}
+          {canViewSettings ? (
+            <Link
+              href="/admin/settings"
+              className="flex items-center gap-2 rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <Settings className="h-4 w-4" />
+              Site Settings
             </Link>
           ) : null}
           {canViewUsers ? (
