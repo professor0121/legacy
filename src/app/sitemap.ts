@@ -13,8 +13,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const entries: MetadataRoute.Sitemap = [
     { url: `${baseUrl}/`, changeFrequency: "daily", priority: 1 },
     { url: `${baseUrl}/blog`, changeFrequency: "daily", priority: 0.9 },
+    { url: `${baseUrl}/courses`, changeFrequency: "weekly", priority: 0.9 },
+    { url: `${baseUrl}/news`, changeFrequency: "daily", priority: 0.85 },
+    { url: `${baseUrl}/guides`, changeFrequency: "weekly", priority: 0.85 },
+    { url: `${baseUrl}/trending`, changeFrequency: "daily", priority: 0.8 },
+    { url: `${baseUrl}/topics`, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${baseUrl}/resources`, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${baseUrl}/newsletter`, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${baseUrl}/authors`, changeFrequency: "monthly", priority: 0.6 },
+    { url: `${baseUrl}/editorial-guidelines`, changeFrequency: "yearly", priority: 0.4 },
     { url: `${baseUrl}/about`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${baseUrl}/contact`, changeFrequency: "monthly", priority: 0.5 },
+    { url: `${baseUrl}/privacy-policy`, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${baseUrl}/terms`, changeFrequency: "yearly", priority: 0.3 },
   ];
 
   const config = checkGoogleWorkspaceConfig();

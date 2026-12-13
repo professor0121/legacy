@@ -1,5 +1,6 @@
 import "server-only";
 import { checkGoogleWorkspaceConfig } from "@/config/env";
+import { workspacePublicCache } from "@/lib/cache/memory-cache";
 import type { BlogContentDocument, TocHeading } from "@/lib/google/docs-serializer";
 import { commentsRepository } from "@/repositories/comments.repository";
 import { pagesRepository } from "@/repositories/pages.repository";
@@ -62,21 +63,28 @@ export interface PublicSiteShell {
 
 const DEFAULT_SHELL: PublicSiteShell = {
   siteName: "WorkspacePress",
-  tagline: "Powered by Google Workspace",
+  tagline: "Editorial Insights, Guides & Industry News",
   siteUrl: "http://localhost:3000",
   contactEmail: "",
-  footerText: "Built with Next.js & Google Workspace (Sheets, Docs, Drive).",
+  footerText: "Independent guides, tutorials, and editorial research for modern builders and teams.",
   copyrightText: `© ${new Date().getFullYear()} WorkspacePress`,
   primaryColor: "#1d4ed8",
   accentColor: "#0f766e",
   headerMenu: [
     { label: "Home", href: "/" },
     { label: "Blog", href: "/blog" },
-    { label: "About", href: "/about" },
+    { label: "Courses", href: "/courses" },
+    { label: "News", href: "/news" },
+    { label: "Guides", href: "/guides" },
+    { label: "Resources", href: "/resources" },
     { label: "Contact", href: "/contact" },
   ],
   footerMenu: [
     { label: "About", href: "/about" },
+    { label: "Courses", href: "/courses" },
+    { label: "Trending", href: "/trending" },
+    { label: "Newsletter", href: "/newsletter" },
+    { label: "Editorial Guidelines", href: "/editorial-guidelines" },
     { label: "Privacy Policy", href: "/privacy-policy" },
     { label: "Terms", href: "/terms" },
     { label: "Contact", href: "/contact" },
@@ -99,6 +107,24 @@ export function incrementPostViewCount(postId: string): number {
 
 export function getPostViewCount(postId: string): number {
   return viewCounters.get(postId) ?? 0;
+}
+
+export interface TopicClusterSummary {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  postCount: number;
+  topPosts: Array<{ id: string; title: string; slug: string; readingTime: number }>;
+}
+
+export interface PublicHighlightsPayload {
+  featuredSlides: PublicPostSummary[];
+  topViewed: PublicPostSummary[];
+  latestPosts: PublicPostSummary[];
+  newsPosts: PublicPostSummary[];
+  topicClusters: TopicClusterSummary[];
+  generatedAt: string;
 }
 
 export async function getPublicSiteShell(): Promise<PublicSiteShell> {
@@ -371,4 +397,149 @@ export async function getPublicAuthorById(id: string): Promise<PublicAuthorDto |
     displayName: user.displayName,
     bio: user.bio,
   };
+}
+
+function attachLiveViewCounts(posts: PublicPostSummary[]): PublicPostSummary[] {
+  return posts.map((post) => ({
+    ...post,
+    viewCount: getPostViewCount(post.id),
+  }));
+}
+
+export interface PublicAuthorWithStats extends PublicAuthorDto {
+  postCount: number;
+  latestPosts: Array<{ id: string; title: string; slug: string; readingTime: number }>;
+}
+
+export async function listPublicAuthorsWithStats(): Promise<PublicAuthorWithStats[]> {
+  const config = checkGoogleWorkspaceConfig();
+  if (!config.configured) return [];
+
+  const [publishedPosts, users] = await Promise.all([
+    postsRepository.listPublished(),
+    usersRepository.listAll(),
+  ]);
+
+  const activeUsers = users.filter((u) => u.status === "active");
+  return activeUsers
+    .map((user) => {
+      const authored = publishedPosts.filter((p) => p.authorId === user.id);
+      return {
+        id: user.id,
+        displayName: user.displayName,
+        bio: user.bio,
+        postCount: authored.length,
+        latestPosts: authored.slice(0, 3).map((p) => ({
+          id: p.id,
+          title: p.title,
+          slug: p.slug,
+          readingTime: p.readingTime,
+        })),
+      };
+    })
+    .filter((a) => a.postCount > 0 || a.bio.trim().length > 0)
+    .sort((a, b) => b.postCount - a.postCount || a.displayName.localeCompare(b.displayName));
+}
+
+export async function getPublicHighlights(
+  options: { bypassCache?: boolean } = {}
+): Promise<PublicHighlightsPayload> {
+  const config = checkGoogleWorkspaceConfig();
+  if (!config.configured) {
+    return {
+      featuredSlides: [],
+      topViewed: [],
+      latestPosts: [],
+      newsPosts: [],
+      topicClusters: [],
+      generatedAt: new Date().toISOString(),
+    };
+  }
+
+  const cacheKey = "public:highlights:v1";
+  if (!options.bypassCache) {
+    const cached = workspacePublicCache.get<PublicHighlightsPayload>(cacheKey);
+    if (cached) {
+      const topViewedRefreshed = attachLiveViewCounts(cached.topViewed).sort(
+        (a, b) => b.viewCount - a.viewCount || b.publishedAt.localeCompare(a.publishedAt)
+      );
+      return {
+        ...cached,
+        featuredSlides: attachLiveViewCounts(cached.featuredSlides),
+        topViewed: topViewedRefreshed,
+        latestPosts: attachLiveViewCounts(cached.latestPosts),
+        newsPosts: attachLiveViewCounts(cached.newsPosts),
+      };
+    }
+  }
+
+  const [publishedPosts, categories, tags, users] = await Promise.all([
+    postsRepository.listPublished(),
+    categoriesRepository.listAll(),
+    tagsRepository.listAll(),
+    usersRepository.listAll(),
+  ]);
+
+  const activeCategories = categories.filter((c) => c.status === "active");
+  const activeTags = tags.filter((t) => t.status === "active");
+  const catMap = new Map(activeCategories.map((c) => [c.id, c]));
+  const tagMap = new Map(activeTags.map((t) => [t.id, t]));
+  const userMap = new Map<string, PublicAuthorDto>(
+    users.map((u) => [u.id, { id: u.id, displayName: u.displayName, bio: u.bio }])
+  );
+
+  const hydrated = publishedPosts.map((p) => hydratePostSummary(p, catMap, tagMap, userMap));
+
+  const featuredExplicit = hydrated.filter((p) => p.isFeatured);
+  const featuredSlides = (
+    featuredExplicit.length >= 3
+      ? featuredExplicit
+      : [...featuredExplicit, ...hydrated.filter((p) => !p.isFeatured)]
+  ).slice(0, 5);
+
+  const topViewed = [...hydrated]
+    .sort((a, b) => b.viewCount - a.viewCount || b.publishedAt.localeCompare(a.publishedAt))
+    .slice(0, 5);
+
+  const latestPosts = hydrated.slice(0, 9);
+
+  const newsTagged = hydrated.filter((p) =>
+    p.categories.some((c) =>
+      ["news", "update", "updates", "announcement", "announcements", "release"].some((kw) =>
+        c.slug.toLowerCase().includes(kw) || c.name.toLowerCase().includes(kw)
+      )
+    )
+  );
+  const newsPosts = (newsTagged.length > 0 ? newsTagged : hydrated).slice(0, 5);
+
+  const topicClusters: TopicClusterSummary[] = activeCategories
+    .map((cat) => {
+      const catPosts = hydrated.filter((p) => p.categories.some((c) => c.id === cat.id));
+      return {
+        id: cat.id,
+        name: cat.name,
+        slug: cat.slug,
+        description: cat.description,
+        postCount: catPosts.length,
+        topPosts: catPosts.slice(0, 2).map((p) => ({
+          id: p.id,
+          title: p.title,
+          slug: p.slug,
+          readingTime: p.readingTime,
+        })),
+      };
+    })
+    .sort((a, b) => b.postCount - a.postCount || a.name.localeCompare(b.name));
+
+  const payload: PublicHighlightsPayload = {
+    featuredSlides,
+    topViewed,
+    latestPosts,
+    newsPosts,
+    topicClusters,
+    generatedAt: new Date().toISOString(),
+  };
+
+  workspacePublicCache.set(cacheKey, payload, 30);
+  return payload;
 }

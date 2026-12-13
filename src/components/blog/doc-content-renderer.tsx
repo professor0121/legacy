@@ -1,4 +1,5 @@
 import { Download } from "lucide-react";
+import { CodeBlockCopy } from "@/components/blog/code-block-copy";
 import type { BlogContentDocument, InlineRun } from "@/lib/google/docs-serializer";
 import { slugify } from "@/lib/utils";
 
@@ -141,14 +142,7 @@ export function DocContentRenderer({ document }: { document: BlogContentDocument
               </blockquote>
             );
           case "codeBlock":
-            return (
-              <pre
-                key={index}
-                className="overflow-x-auto rounded-lg border border-border bg-zinc-950 p-4 font-mono text-xs text-zinc-100"
-              >
-                <code>{block.code}</code>
-              </pre>
-            );
+            return <CodeBlockCopy key={index} code={block.code} language={block.language} />;
           case "image": {
             const src = block.mediaId.startsWith("http")
               ? isSafeHref(block.mediaId)

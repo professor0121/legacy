@@ -2,6 +2,7 @@ import "server-only";
 import { google } from "googleapis";
 import { z } from "zod";
 import { checkGoogleWorkspaceConfig, getServerEnv } from "@/config/env";
+import { workspacePublicCache } from "@/lib/cache/memory-cache";
 import { getGoogleAuthClient } from "@/lib/google/auth";
 import { decryptSecret, encryptSecret } from "@/lib/security/crypto-secrets";
 import { auditLogsRepository } from "@/repositories/audit-logs.repository";
@@ -101,6 +102,10 @@ export async function getPublicTrackingConfig(): Promise<{
   if (!checkGoogleWorkspaceConfig().configured) return fallback;
 
   try {
+    const cacheKey = "public:seo:tracking";
+    const cached = workspacePublicCache.get<typeof fallback>(cacheKey);
+    if (cached) return cached;
+
     const [gaRaw, pixelRaw, gscRaw] = await Promise.all([
       integrationSettingsRepository.getJson("ga4"),
       integrationSettingsRepository.getJson("meta_pixel"),
@@ -111,12 +116,14 @@ export async function getPublicTrackingConfig(): Promise<{
     const metaPixel = metaPixelConfigSchema.parse(pixelRaw ?? fallback.metaPixel);
     const gsc = gscConfigSchema.parse(gscRaw ?? {});
 
-    return {
+    const resolved = {
       ga4,
       metaPixel,
       gscVerificationToken: gsc.verificationMetaToken,
       metaDomainVerificationCode: metaPixel.domainVerificationCode,
     };
+    workspacePublicCache.set(cacheKey, resolved, env.PUBLIC_CACHE_TTL_SECONDS);
+    return resolved;
   } catch {
     return fallback;
   }
@@ -299,6 +306,7 @@ export async function saveIntegrationConfig(
     requestId: "",
   });
 
+  workspacePublicCache.invalidatePrefix("public:seo:");
   return getIntegrationsOverview();
 }
 

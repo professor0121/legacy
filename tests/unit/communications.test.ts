@@ -66,6 +66,7 @@ describe("Phase 8 Email, Secret Encryption, Templates, and Async Queue", () => {
 
     const publicSettings = await getPublicSmtpSettings();
     expect(publicSettings.hasConfiguredPassword).toBe(true);
+    expect(publicSettings.isConfigured).toBe(false);
     expect(JSON.stringify(publicSettings)).not.toContain("raw-env-secret-password");
     expect(JSON.stringify(publicSettings)).not.toContain("encryptedPass");
   });

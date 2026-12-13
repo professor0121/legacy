@@ -2,14 +2,14 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { assertSameOrigin } from "@/lib/security/csrf";
 import { authRateLimiter, getClientIp } from "@/lib/security/rate-limit";
-import { auditLogsRepository } from "@/repositories/audit-logs.repository";
 import { handleAuthRouteError } from "@/services/auth.service";
+import { recordContactInquiry } from "@/services/inquiries.service";
 
 const contactSchema = z.object({
-  name: z.string().trim().min(1).max(120),
-  email: z.string().trim().email(),
-  subject: z.string().trim().min(2).max(200),
-  message: z.string().trim().min(5).max(4000),
+  name: z.string().trim().min(1, "Please enter your name.").max(120),
+  email: z.string().trim().email("Please enter a valid email address."),
+  subject: z.string().trim().min(2, "Please enter a subject.").max(200),
+  message: z.string().trim().min(5, "Message must be at least 5 characters.").max(4000),
 });
 
 export async function POST(request: Request) {
@@ -26,20 +26,13 @@ export async function POST(request: Request) {
     }
 
     const body = contactSchema.parse(await request.json());
-
-    await auditLogsRepository
-      .recordEvent({
-        actorUserId: "public-visitor",
-        action: "CONTACT_FORM_SUBMITTED",
-        entityType: "Contact",
-        entityId: body.email,
-        summary: `Contact inquiry from ${body.name}: ${body.subject}`,
-        requestId: "",
-      })
-      .catch(() => undefined);
+    const inquiry = await recordContactInquiry(body);
 
     return NextResponse.json(
-      { message: "Thank you for reaching out. Your message has been received." },
+      {
+        id: inquiry.id,
+        message: "Thank you for reaching out. Your message has been saved and delivered to our team.",
+      },
       { status: 201 }
     );
   } catch (error) {

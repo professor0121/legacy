@@ -1,8 +1,8 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { FileText, X } from "lucide-react";
-import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { FileText, Upload, X } from "lucide-react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { MediaWithUsage } from "@/services/media.service";
 
@@ -21,7 +21,11 @@ export function MediaPickerDialog({
   filterType = "all",
   title = "Select Media from Google Drive",
 }: MediaPickerDialogProps) {
+  const queryClient = useQueryClient();
+  const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const [search, setSearch] = useState("");
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
   const { data: items = [], isLoading } = useQuery({
     queryKey: ["admin-media"],
     enabled: open,
@@ -31,6 +35,34 @@ export function MediaPickerDialog({
       const json = (await res.json()) as { media: MediaWithUsage[] };
       return json.media;
     },
+  });
+
+  const uploadMutation = useMutation({
+    mutationFn: async (files: File[]) => {
+      setUploadError(null);
+      const formData = new FormData();
+      formData.set("visibility", "public");
+      files.forEach((f) => formData.append("files", f));
+      const res = await fetch("/api/admin/media", { method: "POST", body: formData });
+      const rawText = await res.text();
+      let json: { uploaded?: MediaWithUsage[]; error?: string } = {};
+      try {
+        json = JSON.parse(rawText) as { uploaded?: MediaWithUsage[]; error?: string };
+      } catch {
+        throw new Error(`Upload failed (HTTP ${res.status}).`);
+      }
+      if (!res.ok) throw new Error(json.error ?? `Upload failed (HTTP ${res.status}).`);
+      return json.uploaded ?? [];
+    },
+    onSuccess: (uploaded) => {
+      void queryClient.invalidateQueries({ queryKey: ["admin-media"] });
+      const first = uploaded[0];
+      if (first) {
+        onSelect(first);
+        onClose();
+      }
+    },
+    onError: (err) => setUploadError(err instanceof Error ? err.message : "Upload failed"),
   });
 
   if (!open) return null;
@@ -54,13 +86,42 @@ export function MediaPickerDialog({
           </Button>
         </div>
         <div className="space-y-4 overflow-y-auto p-5">
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Filter media..."
-            className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Filter media..."
+              className="h-9 flex-1 rounded-md border border-input bg-background px-3 text-sm"
+            />
+            <input
+              ref={uploadInputRef}
+              type="file"
+              accept={filterType === "image" ? "image/*,.svg" : "image/*,application/pdf,video/mp4,video/webm,.svg"}
+              className="hidden"
+              onChange={(e) => {
+                const selectedFiles = e.target.files ? Array.from(e.target.files) : [];
+                e.target.value = "";
+                if (selectedFiles.length > 0) {
+                  uploadMutation.mutate(selectedFiles);
+                }
+              }}
+            />
+            <Button
+              type="button"
+              size="sm"
+              disabled={uploadMutation.isPending}
+              onClick={() => uploadInputRef.current?.click()}
+            >
+              <Upload className="h-4 w-4" />
+              {uploadMutation.isPending ? "Uploading..." : "Upload File"}
+            </Button>
+          </div>
+          {uploadError ? (
+            <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+              {uploadError}
+            </p>
+          ) : null}
           {isLoading ? (
             <p className="py-8 text-center text-sm text-muted-foreground">Loading...</p>
           ) : filtered.length === 0 ? (

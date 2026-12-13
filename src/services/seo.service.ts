@@ -2,6 +2,7 @@ import "server-only";
 import type { Metadata } from "next";
 import { z } from "zod";
 import { checkGoogleWorkspaceConfig, getServerEnv } from "@/config/env";
+import { workspacePublicCache } from "@/lib/cache/memory-cache";
 import {
   integrationSettingsRepository,
   seoSettingsRepository,
@@ -110,16 +111,30 @@ export async function buildRootMetadata(): Promise<Metadata> {
   let metaDomainToken = "";
 
   if (checkGoogleWorkspaceConfig().configured) {
-    const [gscRaw, pixelRaw] = await Promise.all([
-      integrationSettingsRepository
-        .getJson<{ verificationMetaToken?: string }>("gsc")
-        .catch(() => null),
-      integrationSettingsRepository
-        .getJson<{ domainVerificationCode?: string }>("meta_pixel")
-        .catch(() => null),
-    ]);
-    gscToken = gscToken || gscRaw?.verificationMetaToken || "";
-    metaDomainToken = pixelRaw?.domainVerificationCode || "";
+    const cacheKey = "public:seo:verification-tokens";
+    const cachedTokens = workspacePublicCache.get<{ gsc: string; meta: string }>(cacheKey);
+    if (cachedTokens) {
+      gscToken = gscToken || cachedTokens.gsc;
+      metaDomainToken = cachedTokens.meta;
+    } else {
+      const [gscRaw, pixelRaw] = await Promise.all([
+        integrationSettingsRepository
+          .getJson<{ verificationMetaToken?: string }>("gsc")
+          .catch(() => null),
+        integrationSettingsRepository
+          .getJson<{ domainVerificationCode?: string }>("meta_pixel")
+          .catch(() => null),
+      ]);
+      const resolvedGsc = gscRaw?.verificationMetaToken || "";
+      const resolvedMeta = pixelRaw?.domainVerificationCode || "";
+      workspacePublicCache.set(
+        cacheKey,
+        { gsc: resolvedGsc, meta: resolvedMeta },
+        getServerEnv().PUBLIC_CACHE_TTL_SECONDS
+      );
+      gscToken = gscToken || resolvedGsc;
+      metaDomainToken = resolvedMeta;
+    }
   }
 
   const verificationOther: Record<string, string> = {};

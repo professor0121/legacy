@@ -33,6 +33,22 @@ describe("Media upload validation and SVG sanitization", () => {
         buffer: spoofedPng,
       })
     ).toThrow(MediaValidationError);
+
+    // MIME alias & empty browser MIME still enforce magic bytes
+    const validJpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+    const jpgAlias = validateMediaUpload({
+      originalName: "photo.jpg",
+      mimeType: "image/jpg",
+      buffer: validJpeg,
+    });
+    expect(jpgAlias.spec.mimeType).toBe("image/jpeg");
+
+    const emptyMime = validateMediaUpload({
+      originalName: "photo.png",
+      mimeType: "",
+      buffer: validPng,
+    });
+    expect(emptyMime.spec.mimeType).toBe("image/png");
   });
 
   it("sanitizes dangerous scripts, event handlers, and SSRF <use> tags in SVGs", () => {

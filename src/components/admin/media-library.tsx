@@ -45,7 +45,7 @@ export function MediaLibrary() {
   const [isDragging, setIsDragging] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [activeItem, setActiveItem] = useState<MediaWithUsage | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   const [editTitle, setEditTitle] = useState("");
   const [editAlt, setEditAlt] = useState("");
@@ -68,20 +68,36 @@ export function MediaLibrary() {
   };
 
   const uploadMutation = useMutation({
-    mutationFn: async (files: FileList | File[]) => {
+    mutationFn: async (files: File[]) => {
+      if (files.length === 0) {
+        throw new Error("No files selected.");
+      }
       const formData = new FormData();
       formData.set("visibility", uploadVisibility);
-      Array.from(files).forEach((f) => formData.append("files", f));
+      files.forEach((f) => formData.append("files", f));
       const res = await fetch("/api/admin/media", { method: "POST", body: formData });
-      const json = (await res.json()) as { uploaded?: MediaWithUsage[]; error?: string };
-      if (!res.ok) throw new Error(json.error ?? "Upload failed");
+      const rawText = await res.text();
+      let json: { uploaded?: MediaWithUsage[]; error?: string } = {};
+      try {
+        json = JSON.parse(rawText) as { uploaded?: MediaWithUsage[]; error?: string };
+      } catch {
+        throw new Error(`Upload failed (HTTP ${res.status}).`);
+      }
+      if (!res.ok) throw new Error(json.error ?? `Upload failed (HTTP ${res.status}).`);
       return json.uploaded ?? [];
     },
     onSuccess: (uploaded) => {
-      setFeedback(`Uploaded ${uploaded.length} file(s) to Google Drive.`);
+      setFeedback({
+        type: "success",
+        text: `Uploaded ${uploaded.length} file(s) to Google Drive.`,
+      });
       void queryClient.invalidateQueries({ queryKey: ["admin-media"] });
     },
-    onError: (err) => setFeedback(err instanceof Error ? err.message : "Upload failed"),
+    onError: (err) =>
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Upload failed",
+      }),
   });
 
   const updateMutation = useMutation({
@@ -107,10 +123,14 @@ export function MediaLibrary() {
       if (updated) {
         setActiveItem({ ...activeItem!, ...updated });
       }
-      setFeedback("Media metadata updated.");
+      setFeedback({ type: "success", text: "Media metadata updated." });
       void queryClient.invalidateQueries({ queryKey: ["admin-media"] });
     },
-    onError: (err) => setFeedback(err instanceof Error ? err.message : "Update failed"),
+    onError: (err) =>
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Update failed",
+      }),
   });
 
   const replaceMutation = useMutation({
@@ -128,10 +148,14 @@ export function MediaLibrary() {
       return json.media;
     },
     onSuccess: () => {
-      setFeedback("File content replaced in Google Drive.");
+      setFeedback({ type: "success", text: "File content replaced in Google Drive." });
       void queryClient.invalidateQueries({ queryKey: ["admin-media"] });
     },
-    onError: (err) => setFeedback(err instanceof Error ? err.message : "Replace failed"),
+    onError: (err) =>
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Replace failed",
+      }),
   });
 
   const bulkDeleteMutation = useMutation({
@@ -149,10 +173,14 @@ export function MediaLibrary() {
     onSuccess: () => {
       setSelectedIds([]);
       setActiveItem(null);
-      setFeedback("Selected media moved to Google Drive Trash.");
+      setFeedback({ type: "success", text: "Selected media moved to Google Drive Trash." });
       void queryClient.invalidateQueries({ queryKey: ["admin-media"] });
     },
-    onError: (err) => setFeedback(err instanceof Error ? err.message : "Delete failed"),
+    onError: (err) =>
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Delete failed",
+      }),
   });
 
   const filtered = useMemo(() => {
@@ -195,8 +223,9 @@ export function MediaLibrary() {
         onDrop={(e) => {
           e.preventDefault();
           setIsDragging(false);
-          if (e.dataTransfer.files.length > 0) {
-            uploadMutation.mutate(e.dataTransfer.files);
+          const droppedFiles = Array.from(e.dataTransfer.files);
+          if (droppedFiles.length > 0) {
+            uploadMutation.mutate(droppedFiles);
           }
         }}
         className={isDragging ? "border-primary bg-primary/5" : ""}
@@ -222,11 +251,14 @@ export function MediaLibrary() {
               ref={fileInputRef}
               type="file"
               multiple
+              accept="image/*,application/pdf,video/mp4,video/webm,.svg"
               className="hidden"
               onChange={(e) => {
-                if (e.target.files && e.target.files.length > 0) {
-                  uploadMutation.mutate(e.target.files);
-                  e.target.value = "";
+                // Snapshot FileList to File[] before resetting input value (FileList is live)
+                const selectedFiles = e.target.files ? Array.from(e.target.files) : [];
+                e.target.value = "";
+                if (selectedFiles.length > 0) {
+                  uploadMutation.mutate(selectedFiles);
                 }
               }}
             />
@@ -243,8 +275,14 @@ export function MediaLibrary() {
       </Card>
 
       {feedback ? (
-        <div className="rounded-md border border-border bg-card px-4 py-2 text-xs text-muted-foreground">
-          {feedback}
+        <div
+          className={
+            feedback.type === "error"
+              ? "rounded-md border border-destructive/40 bg-destructive/10 px-4 py-2 text-xs text-destructive"
+              : "rounded-md border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs text-emerald-700 dark:text-emerald-300"
+          }
+        >
+          {feedback.text}
         </div>
       ) : null}
 
@@ -434,7 +472,7 @@ export function MediaLibrary() {
                     void navigator.clipboard.writeText(
                       `${window.location.origin}${activeItem.url}`
                     );
-                    setFeedback("Copied media URL.");
+                    setFeedback({ type: "success", text: "Copied media URL." });
                   }}
                 >
                   <Copy className="h-3.5 w-3.5" />

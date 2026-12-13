@@ -34,6 +34,17 @@ interface StoredEmailSettingsRecord {
   encryptedPass?: string;
 }
 
+const PLACEHOLDER_SMTP_HOSTS = new Set(["smtp.example.com", "example.com"]);
+const PLACEHOLDER_PREFIXES = ["your-", "replace-with-"];
+
+function isConfiguredSmtpValue(value: string): boolean {
+  const trimmed = value.trim().toLowerCase();
+  if (!trimmed) return false;
+  if (PLACEHOLDER_SMTP_HOSTS.has(trimmed)) return false;
+  if (trimmed.endsWith("@example.com")) return false;
+  return !PLACEHOLDER_PREFIXES.some((prefix) => trimmed.startsWith(prefix));
+}
+
 export async function getPublicSmtpSettings(): Promise<PublicSmtpSettings> {
   const env = getServerEnv();
   let stored: StoredEmailSettingsRecord | null = null;
@@ -65,7 +76,7 @@ export async function getPublicSmtpSettings(): Promise<PublicSmtpSettings> {
     senderEmail,
     replyTo,
     hasConfiguredPassword,
-    isConfigured: Boolean(host && senderEmail),
+    isConfigured: isConfiguredSmtpValue(host) && isConfiguredSmtpValue(senderEmail),
   };
 }
 

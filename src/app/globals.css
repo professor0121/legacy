@@ -74,6 +74,15 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
+@keyframes sliderProgress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
 @layer base {
   * {
     @apply border-border;
@@ -81,4 +90,66 @@
   body {
     @apply bg-background text-foreground antialiased;
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Public Frontend Palette: Saffron (#FF671F), White (#FFFFFF), Green (#046A38), Navy (#06038D) */
+/* Scoped strictly to .frontend-theme so /admin remains untouched */
+.frontend-theme {
+  --brand-saffron: #ff671f;
+  --brand-white: #ffffff;
+  --brand-green: #046a38;
+  --brand-navy: #06038d;
+
+  --background: #ffffff;
+  --foreground: #0b1033;
+  --card: #ffffff;
+  --card-foreground: #0b1033;
+  --popover: #ffffff;
+  --popover-foreground: #0b1033;
+  --primary: #06038d;
+  --primary-foreground: #ffffff;
+  --secondary: #eaf5ef;
+  --secondary-foreground: #046a38;
+  --muted: #f5f7fb;
+  --muted-foreground: #47527a;
+  --accent: #fff1e8;
+  --accent-foreground: #b83d04;
+  --border: #dfe4f0;
+  --input: #d2d9ea;
+  --ring: #06038d;
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+.dark .frontend-theme {
+  --brand-saffron: #ff7a3d;
+  --brand-white: #ffffff;
+  --brand-green: #149e58;
+  --brand-navy: #4f58f5;
+
+  --background: #070b24;
+  --foreground: #ffffff;
+  --card: #0e1438;
+  --card-foreground: #ffffff;
+  --popover: #0e1438;
+  --popover-foreground: #ffffff;
+  --primary: #ff671f;
+  --primary-foreground: #ffffff;
+  --secondary: #0a2e22;
+  --secondary-foreground: #6ee7a8;
+  --muted: #141c4a;
+  --muted-foreground: #c4cbe6;
+  --accent: #1a2461;
+  --accent-foreground: #ffffff;
+  --border: #232e6b;
+  --input: #2b377d;
+  --ring: #ff671f;
+  background-color: var(--background);
+  color: var(--foreground);
 }

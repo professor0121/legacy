@@ -7,6 +7,8 @@ import { DocContentRenderer } from "@/components/blog/doc-content-renderer";
 import { PostCard } from "@/components/blog/post-card";
 import { ReadingProgress } from "@/components/blog/reading-progress";
 import { SocialShare } from "@/components/blog/social-share";
+import { StickyToc } from "@/components/blog/sticky-toc";
+import { ConversionCtaBanner } from "@/components/home/cta-banner";
 import { JsonLdScript } from "@/components/seo/json-ld-script";
 import { Badge } from "@/components/ui/badge";
 import { buildArticleJsonLd, buildBreadcrumbJsonLd } from "@/lib/seo/json-ld";
@@ -129,32 +131,9 @@ export default async function SinglePostPage({
         ) : null}
 
         <div className="grid gap-10 lg:grid-cols-4">
-          {toc.length > 0 ? (
-            <aside className="lg:order-2 lg:col-span-1">
-              <div className="sticky top-24 rounded-lg border border-border bg-card p-4">
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Table of Contents
-                </p>
-                <ul className="space-y-1.5 text-xs">
-                  {toc.map((heading) => (
-                    <li
-                      key={`${heading.id}-${heading.level}`}
-                      style={{ paddingLeft: `${Math.max(0, heading.level - 1) * 10}px` }}
-                    >
-                      <a
-                        href={`#${heading.id}`}
-                        className="text-muted-foreground transition-colors hover:text-foreground"
-                      >
-                        {heading.text}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </aside>
-          ) : null}
+          <StickyToc headings={toc} />
 
-          <div className={toc.length > 0 ? "lg:col-span-3" : "lg:col-span-4"}>
+          <div className={toc.length > 0 ? "max-w-[72ch] lg:col-span-3" : "max-w-[72ch] lg:col-span-4"}>
             <DocContentRenderer document={content} />
 
             {post.galleryMediaIds.length > 0 ? (
@@ -236,6 +215,8 @@ export default async function SinglePostPage({
             </div>
           </section>
         ) : null}
+
+        <ConversionCtaBanner variant="mid-page" siteName={seo.siteTitle} />
 
         <CommentsSection
           postId={post.id}

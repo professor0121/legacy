@@ -140,17 +140,27 @@ export function verifyFileMagicBytes(buffer: Buffer, mimeType: string): boolean 
   }
 }
 
+const MIME_ALIASES: Record<string, string> = {
+  "image/jpg": "image/jpeg",
+  "image/pjpeg": "image/jpeg",
+  "image/x-png": "image/png",
+};
+
 export function validateMediaUpload(input: {
   originalName: string;
   mimeType: string;
   buffer: Buffer;
 }): { spec: AllowedMediaSpec; safeFileName: string; sha256: string } {
-  const normalizedMime = input.mimeType.trim().toLowerCase().split(";")[0] ?? "";
+  const rawMime = input.mimeType.trim().toLowerCase().split(";")[0] ?? "";
+  const normalizedMime = MIME_ALIASES[rawMime] ?? rawMime;
   const ext = extname(input.originalName).toLowerCase();
 
-  const spec = ALLOWED_MEDIA_SPECS.find(
-    (item) => item.mimeType === normalizedMime && item.extensions.includes(ext)
-  );
+  const spec =
+    normalizedMime === "" || normalizedMime === "application/octet-stream"
+      ? ALLOWED_MEDIA_SPECS.find((item) => item.extensions.includes(ext))
+      : ALLOWED_MEDIA_SPECS.find(
+          (item) => item.mimeType === normalizedMime && item.extensions.includes(ext)
+        );
 
   if (!spec) {
     throw new MediaValidationError(

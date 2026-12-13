@@ -62,14 +62,24 @@ export async function POST(request: Request) {
       if (!result.cooldownActive && result.challengeToken) {
         if (devCodeForDelivery) {
           const smtpConfigured = await isSmtpReady().catch(() => false);
+          let deliveredByEmail = false;
           if (smtpConfigured) {
-            await sendTemplatedEmail({
-              to: body.email,
-              template: body.purpose === "account_recovery" ? "account_recovery" : "otp",
-              params: { code: devCodeForDelivery, expiresMinutes: 10 },
-            }).catch(() => undefined);
-          } else if (env.NODE_ENV === "development") {
-            // Development-only stdout fallback when SMTP is not configured
+            try {
+              const delivery = await sendTemplatedEmail({
+                to: body.email,
+                template: body.purpose === "account_recovery" ? "account_recovery" : "otp",
+                params: { code: devCodeForDelivery, expiresMinutes: 10 },
+              });
+              deliveredByEmail = delivery.sent;
+            } catch (smtpError) {
+              console.error(
+                "[OTP] Failed to deliver verification code via SMTP:",
+                smtpError instanceof Error ? smtpError.message : smtpError
+              );
+            }
+          }
+          if (!deliveredByEmail && env.NODE_ENV === "development") {
+            // Development-only stdout fallback when SMTP is unconfigured or fails
             console.info(`[DEV OTP] Verification code issued for ${body.email}: ${devCodeForDelivery}`);
           }
         }

@@ -2,12 +2,16 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import {
+  Archive,
   Bell,
   FileText,
   Files,
   FolderTree,
   Globe,
+  GraduationCap,
+  History,
   Image as ImageIcon,
+  Inbox,
   Mail,
   MessageSquare,
   PlugZap,
@@ -79,13 +83,22 @@ export default async function AdminLayout({ children }: { children: ReactNode })
             Dashboard &amp; Health
           </Link>
           {canViewPosts ? (
-            <Link
-              href="/admin/posts"
-              className="flex items-center gap-2 rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            >
-              <FileText className="h-4 w-4" />
-              Posts
-            </Link>
+            <>
+              <Link
+                href="/admin/posts"
+                className="flex items-center gap-2 rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <FileText className="h-4 w-4" />
+                Posts
+              </Link>
+              <Link
+                href="/admin/courses"
+                className="flex items-center gap-2 rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <GraduationCap className="h-4 w-4" />
+                Courses
+              </Link>
+            </>
           ) : null}
           {canViewPages ? (
             <Link
@@ -156,6 +169,13 @@ export default async function AdminLayout({ children }: { children: ReactNode })
                 Site Settings
               </Link>
               <Link
+                href="/admin/inquiries"
+                className="flex items-center gap-2 rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <Inbox className="h-4 w-4" />
+                Contact Inbox
+              </Link>
+              <Link
                 href="/admin/email"
                 className="flex items-center gap-2 rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               >
@@ -168,6 +188,20 @@ export default async function AdminLayout({ children }: { children: ReactNode })
               >
                 <PlugZap className="h-4 w-4" />
                 Integrations
+              </Link>
+              <Link
+                href="/admin/audit-logs"
+                className="flex items-center gap-2 rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <History className="h-4 w-4" />
+                Audit Logs
+              </Link>
+              <Link
+                href="/admin/backup"
+                className="flex items-center gap-2 rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <Archive className="h-4 w-4" />
+                Backup &amp; Health
               </Link>
             </>
           ) : null}

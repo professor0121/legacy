@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run tests/unit tests/security",
     "test:integration": "vitest run tests/integration",
+    "test:e2e": "playwright test",
     "test:all": "vitest run",
     "test:watch": "vitest",
     "health:google": "node --conditions=react-server --import tsx scripts/check-google-connection.ts",
@@ -46,6 +47,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
